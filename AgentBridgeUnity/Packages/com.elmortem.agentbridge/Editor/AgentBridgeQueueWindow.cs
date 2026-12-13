@@ -71,7 +71,7 @@ namespace AgentBridge
             string reason = BridgeStatusWriter.Current.QueueBlockReason;
             if (!string.IsNullOrEmpty(reason)) EditorGUILayout.HelpBox(reason, MessageType.Warning);
             if (!string.IsNullOrEmpty(_message)) EditorGUILayout.HelpBox(_message, MessageType.Warning);
-            _scroll = EditorGUILayout.BeginScrollView(_scroll);
+            _scroll = EditorGUILayout.BeginScrollView(_scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUI.skin.scrollView);
             foreach (var task in _running) Row(task.Id, task.Kind, task.Status, task.AgentSessionId, false);
             if (_pending.Count > 0) GUILayout.Label("Waiting — execution priority", EditorStyles.boldLabel);
             foreach (var task in _pending) Row(task.Id, task.Kind, "queued", task.EffectiveSessionId + " · " + task.Note,
@@ -87,11 +87,11 @@ namespace AgentBridge
                 {
                     using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
                     {
-                        using (new EditorGUILayout.VerticalScope())
+                        using (new EditorGUILayout.VerticalScope(GUILayout.MinWidth(0)))
                         {
-                            GUILayout.Label(request.Id + " · " + request.Session, EditorStyles.boldLabel);
-                            GUILayout.Label(request.Kind + " · " + request.State + " · " + request.Reason);
-							if (request.Automatic) GUILayout.Label(request.Plan.Steps.Count + " ready steps · automatic execution");
+                            FittedLabel(request.Id + " · " + request.Session, EditorStyles.boldLabel);
+                            FittedLabel(request.Kind + " · " + request.State + " · " + request.Reason, EditorStyles.label);
+							if (request.Automatic) FittedLabel(request.Plan.Steps.Count + " ready steps · automatic execution", EditorStyles.label);
                         }
                         using (new EditorGUI.DisabledScope(request.State != Coordination.CoordinationLimits.StateWaiting))
                             if (GUILayout.Button("Cancel", GUILayout.Width(65)))
@@ -119,19 +119,47 @@ namespace AgentBridge
                     DragAndDrop.StartDrag(id);
                     Event.current.Use();
                 }
-                using (new EditorGUILayout.VerticalScope())
+                using (new EditorGUILayout.VerticalScope(GUILayout.MinWidth(0)))
                 {
-                    GUILayout.Label(new GUIContent(id, id), EditorStyles.boldLabel);
-                    GUILayout.Label(kind + " · " + status + (string.IsNullOrEmpty(note) ? "" : " · " + note));
+                    FittedLabel(id, EditorStyles.boldLabel);
+                    FittedLabel(kind + " · " + status + (string.IsNullOrEmpty(note) ? "" : " · " + note), EditorStyles.label);
                 }
-                using (new EditorGUI.DisabledScope(status == "canceling" || !canCancel))
-                    if (GUILayout.Button("Cancel", GUILayout.Width(65)))
-                    {
-                        _message = TaskCoordinator.CancelFromQueueWindow(id) ? null : "Task already finished or cannot be stopped in its current editor phase.";
-                        _refreshAt = 0;
-                    }
+                // Finished rows cannot be canceled: no dead button eating the row's width.
+                if (canCancel)
+                    using (new EditorGUI.DisabledScope(status == "canceling"))
+                        if (GUILayout.Button("Cancel", GUILayout.Width(65)))
+                        {
+                            _message = TaskCoordinator.CancelFromQueueWindow(id) ? null : "Task already finished or cannot be stopped in its current editor phase.";
+                            _refreshAt = 0;
+                        }
             }
             if (movable) Drop(GUILayoutUtility.GetLastRect(), id);
+        }
+        // One line that never widens the layout: logs and stack traces are cut to the row's width
+        // with an ellipsis, and the full text stays in the tooltip.
+        private static void FittedLabel(string text, GUIStyle style)
+        {
+            string full = text ?? "";
+            Rect rect = GUILayoutUtility.GetRect(GUIContent.none, style, GUILayout.MinWidth(0), GUILayout.ExpandWidth(true));
+            GUI.Label(rect, new GUIContent(Ellipsize(FirstLine(full), style, rect.width), full), style);
+        }
+        internal static string FirstLine(string text)
+        {
+            text = (text ?? "").TrimStart();
+            int end = text.IndexOfAny(new[] { '\r', '\n' });
+            return (end < 0 ? text : text.Substring(0, end) + " …").TrimEnd();
+        }
+        private static string Ellipsize(string text, GUIStyle style, float width)
+        {
+            if (width <= 1 || style.CalcSize(new GUIContent(text)).x <= width) return text;
+            int low = 0, high = text.Length;
+            while (low < high)
+            {
+                int middle = (low + high + 1) / 2;
+                if (style.CalcSize(new GUIContent(text.Substring(0, middle) + "…")).x <= width) low = middle;
+                else high = middle - 1;
+            }
+            return text.Substring(0, low).TrimEnd() + "…";
         }
         private void Drop(Rect rect, string before)
         {

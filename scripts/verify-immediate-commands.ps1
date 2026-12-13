@@ -27,25 +27,25 @@ public static class $id {
  }
 }
 "@ | Set-Content $path
-$active = Invoke-Bridge @('csharp',$path,'--wait','1')
+$active = Invoke-Bridge @('csharp',$path,'--wait','1','--session','immediate-verifier')
 try {
 	$hit = Invoke-Bridge @('tests','--mode','EditMode','--test','TestCancellationPolicyTests','--wait','5')
 	Check ($hit.Status -eq 'success' -and $hit.Cached) 'Test cache must bypass active C#'
 	$compile = Invoke-Bridge @('compile','--wait','5')
 	Check ($compile.Status -eq 'success' -and $compile.Cached) 'Compile cache must bypass active C#'
-	$miss = Invoke-Bridge @('compile','--fresh','--wait','1')
+	$miss = Invoke-Bridge @('compile','--fresh','--note','verification: a fresh miss must stay queued behind active C#','--wait','1')
 	Check ($miss.Status -eq 'queued') 'Fresh compile must stay queued'
-	$stop = Invoke-Bridge @('stopplay','--wait','5')
+	$stop = Invoke-Bridge @('stopplay','--session','immediate-verifier','--wait','5')
 	Check ($stop.Status -eq 'success') 'stopplay must bypass active C# and queued compile'
 	$status = Invoke-Bridge @('status')
 	Check ($status.bridge.activeTaskId -eq $id) 'Control/cache request lost the active executor'
 	Write-Output 'PASS: cache hits bypass active work; fresh miss waits; stopplay bypasses both'
 } finally {
-	$null = Invoke-Bridge @('cancel',$id,'--wait','5')
+	$null = Invoke-Bridge @('cancel',$id,'--session','immediate-verifier','--wait','5')
 	$null = Invoke-Bridge @('wait',$id,'--wait','15')
 }
 if ($miss.Id) { $null = Invoke-Bridge @('wait',$miss.Id,'--wait','30') }
-$run = Invoke-Bridge @('tests','--mode','PlayMode','--test','AgentBridgeCancellationPlayModeTests.ResponsiveLongRun','--fresh','--wait','1')
+$run = Invoke-Bridge @('tests','--mode','PlayMode','--test','AgentBridgeCancellationPlayModeTests.ResponsiveLongRun','--fresh','--session','immediate-verifier','--wait','1')
 $deadline = [DateTime]::UtcNow.AddSeconds(25)
 do {
 	$status = Invoke-Bridge @('status')
@@ -53,12 +53,14 @@ do {
 	Start-Sleep -Milliseconds 250
 } while ([DateTime]::UtcNow -lt $deadline)
 Check $status.bridge.isPlaying 'PlayMode test did not start'
-$stop = Invoke-Bridge @('stopplay','--session','foreign-control','--wait','10')
-Check ($stop.Status -eq 'success') 'Foreign stopplay did not finish promptly'
+$foreign = (& $Cli stopplay --session foreign-control --wait 10 --project $Project --format json | Out-String) | ConvertFrom-Json
+Check ($LASTEXITCODE -ne 0 -and $foreign.Code -eq 'negotiation_required') 'Foreign stopplay must not interrupt a protected running test'
+$stop = Invoke-Bridge @('stopplay','--session','immediate-verifier','--wait','10')
+Check ($stop.Status -eq 'success') 'Owner stopplay did not finish promptly'
 $status = Invoke-Bridge @('status')
 Check (!$status.bridge.isPlaying) 'stopplay reported success while still playing'
 $finished = Invoke-Bridge @('wait',$run.Id,'--wait','30')
 Check ($finished.Status -eq 'canceled') 'Test owner was not canceled'
-$next = Invoke-Bridge @('compile','--fresh','--wait','30')
+$next = Invoke-Bridge @('compile','--fresh','--note','verification: the queue must run a real compile after stopplay','--wait','30')
 Check ($next.Status -eq 'success') 'Queue did not recover after stopplay'
 Write-Output 'PASS: stopplay exits active PlayMode test, cancels its owner, and queue resumes'

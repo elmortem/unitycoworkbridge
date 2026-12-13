@@ -94,7 +94,16 @@ namespace AgentBridge
 			Task<string> invokeTask = await MainThreadDispatcher.Enqueue(() =>
 			{
 				object[] args = needsToken ? new object[] { cancellationToken } : null;
-				return (Task<string>)method.Invoke(null, args);
+				try
+				{
+					return (Task<string>)method.Invoke(null, args);
+				}
+				catch (TargetInvocationException invocation) when (invocation.InnerException != null)
+				{
+					// The task's own exception, not reflection's wrapper, is what the agent must read.
+					System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(invocation.InnerException).Throw();
+					throw;
+				}
 			});
 
 			string returnValue = await invokeTask;

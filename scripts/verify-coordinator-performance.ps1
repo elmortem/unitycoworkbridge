@@ -48,9 +48,10 @@ public static class TASK_NAME
         {
             var first=await job.Start(); long once=clock.ElapsedMilliseconds;
             var second=await job.Start();
-            const string expected="71ce4f2c346b069bfd55d1eb7c7a0dac98f59513b395a0bd1cd3af58bc409553";
+            // Streams each file's SHA-256 (since package 0.44.0), not the raw bytes Legacy() streams.
+            const string expected="2bc2f20e067042af4c6fce16d92e4c8fe894c95a40af91f5de546ff4a2c33720";
             if (!first.Complete || !second.Complete || first.Digest!=expected || second.Digest!=expected)
-                throw new Exception("digest differs from the original implementation");
+                throw new Exception("digest differs from the reference: "+first.Digest+" / "+second.Digest);
             if(ticks==0) throw new Exception("editor did not update during worker hashing");
             return "files="+first.FileCount+" bytes="+first.TotalBytes+" baselineDouble="+baseline
                 +" firstWorkerMs="+once+" doubleWorkerMs="+clock.ElapsedMilliseconds

@@ -802,6 +802,8 @@ Telemetry never fails a task: a write that cannot happen is dropped silently.
 - `agentbridge dialog answer` works only on Windows Editors and only for native dialogs whose buttons the window scan reads; `ShowModal` windows still need a person.
 - `agentbridge editor open` does not see Unity's startup windows (Safe Mode, project upgrade, Hub sign-in): they appear before the package loads. An Editor that is neither `ready` nor `blocked_by_dialog` minutes after `open` needs a person. The cycle is runtime-validated on Windows only.
 - Roslyn ships inside the package (`Roslyn~/`), so no download and no network access are required; third-party licenses are in `Roslyn~/THIRD-PARTY-NOTICES.md`.
+- Supported Editors: Unity 2022.3 (the host project), Unity 6 (checked with `6000.4.0f1`) and Unity 7. A `ui` task that creates TMP text in a project without TMP Essential Resources fails with a message naming the import, not a bare `NullReferenceException`.
+- Unity 7 (CoreCLR, .NET 10) is runtime-validated on Windows with `7000.0.0a23`: every command, the package's EditMode/PlayMode tests and all live `scripts/verify-*.ps1` acceptance scripts pass there (the scripts need PowerShell 7 where CI runs them with `pwsh`). Unity 7 names test assemblies without `.dll`, and creates `~UnityDirMonSyncFile~` probes in watched folders around Play Mode; neither invalidates the test cache or evidence. Unity 7 has no Built-In Render Pipeline, so `uishot` renders through the project's own SRP there (on earlier versions it still switches the SRP off for the shot); a project without a Render Pipeline Asset gets an empty image. Unity 7 also writes `Editor.log` to `<project>/Logs/`.
 
 ## Releasing
 

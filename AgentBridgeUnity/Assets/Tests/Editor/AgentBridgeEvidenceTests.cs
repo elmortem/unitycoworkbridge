@@ -269,6 +269,38 @@ public class AgentBridgeEvidenceTests
 	}
 
 	[Test]
+	public void DirectoryMonitorSyncFilesAreNeverInputs()
+	{
+		// Unity 7 creates and deletes these in Assets and in every local package around play mode.
+		string projectRoot = BridgePaths.ProjectRoot.Replace('\\', '/');
+		System.Func<string, bool> ignore = ValidationEvidence.BuildIgnore("");
+		Assert.IsTrue(ignore(projectRoot + "/Assets/~UnityDirMonSyncFile~4c1754ffb6ca13343980520b7075faf3~"),
+			"the sync file inside Assets is Unity's, not an input");
+		Assert.IsTrue(ignore("D:\\packages\\com.example\\~UnityDirMonSyncFile~0123~"),
+			"the sync file inside an external local package is ignored too");
+		Assert.IsFalse(ignore(projectRoot + "/Assets/UnityDirMonSyncFile.cs"),
+			"an asset that merely resembles the name stays an input");
+	}
+
+	[Test]
+	public void TestAssemblyNameSurvivesEveryUnityNaming()
+	{
+		Assert.AreEqual("AgentBridge.ProbeTests", TestNameResolver.AssemblyName("AgentBridge.ProbeTests.dll"));
+		Assert.AreEqual("AgentBridge.ProbeTests", TestNameResolver.AssemblyName("D:/Project/Library/ScriptAssemblies/AgentBridge.ProbeTests.dll"));
+		Assert.AreEqual("AgentBridge.ProbeTests", TestNameResolver.AssemblyName("AgentBridge.ProbeTests"),
+			"Unity 7 names the node without .dll; the dotted suffix is part of the name, not an extension");
+	}
+
+	[Test]
+	public void UiShotKeepsTheProjectPipelineWhereBuiltinIsGone()
+	{
+		Assert.IsTrue(AgentBridge.Ui.UiPrefabStage.BuiltinPipelineAvailable("2022.3.62f2"));
+		Assert.IsTrue(AgentBridge.Ui.UiPrefabStage.BuiltinPipelineAvailable("6000.4.0f1"));
+		Assert.IsFalse(AgentBridge.Ui.UiPrefabStage.BuiltinPipelineAvailable("7000.0.0a23"),
+			"Unity 7 has no Built-In Render Pipeline: switching the SRP off renders nothing");
+	}
+
+	[Test]
 	public void EvidenceRecordDefaultsToUnknown()
 	{
 		var record = new EvidenceRecord();

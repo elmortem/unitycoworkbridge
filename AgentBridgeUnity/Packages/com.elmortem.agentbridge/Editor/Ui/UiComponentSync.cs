@@ -96,7 +96,7 @@ namespace AgentBridge.Ui
 			{
 				if (font == null)
 				{
-					text.font = TMP_Settings.defaultFontAsset;
+					text.font = DefaultFont();
 				}
 				else
 				{
@@ -108,8 +108,21 @@ namespace AgentBridge.Ui
 			}
 			else if (added && text.font == null)
 			{
-				text.font = TMP_Settings.defaultFontAsset;
+				text.font = DefaultFont();
 			}
+		}
+
+		// A fresh project has no TMP Settings until TMP Essential Resources are imported; the TMP
+		// getter then throws a bare NullReferenceException that tells the agent nothing.
+		internal const string MissingDefaultFont = "TextMeshPro has no default font: import TMP Essential Resources (Window > TextMeshPro > Import TMP Essential Resources) or give the Text component a \"font\" path";
+
+		private static TMP_FontAsset DefaultFont()
+		{
+			TMP_FontAsset font;
+			try { font = TMP_Settings.defaultFontAsset; }
+			catch (NullReferenceException) { font = null; }
+			if (font == null) throw new Exception(MissingDefaultFont);
+			return font;
 		}
 
 		private static void ApplyButton(Button button, Dictionary<string, object> comp, UiRefQueue refs, bool added)

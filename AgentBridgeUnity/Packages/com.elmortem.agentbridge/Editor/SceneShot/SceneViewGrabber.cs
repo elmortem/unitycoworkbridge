@@ -71,17 +71,22 @@ namespace AgentBridge.SceneShot
 
 			if (_setOverlaysEnabled == null)
 			{
-				_setOverlaysEnabled = canvas.GetType().GetMethod(
-					"SetOverlaysEnabled",
-					BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-					null,
-					new[] { typeof(bool) },
-					null);
+				const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+				_setOverlaysEnabled = canvas.GetType().GetMethod("SetOverlaysEnabled", flags, null, new[] { typeof(bool) }, null);
+				// Unity 7 replaced the method with the overlaysEnabled property.
+				if (_setOverlaysEnabled == null)
+				{
+					PropertyInfo property = canvas.GetType().GetProperty("overlaysEnabled", flags);
+					if (property != null && property.PropertyType == typeof(bool))
+					{
+						_setOverlaysEnabled = property.GetSetMethod(true);
+					}
+				}
 			}
 
 			if (_setOverlaysEnabled == null)
 			{
-				warn("scene shot: OverlayCanvas.SetOverlaysEnabled is not available, editor overlays will appear in the image");
+				warn("scene shot: neither OverlayCanvas.SetOverlaysEnabled nor overlaysEnabled is available, editor overlays will appear in the image");
 				return;
 			}
 

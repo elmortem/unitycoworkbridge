@@ -33,11 +33,21 @@ namespace AgentBridge
 			return nodes;
 		}
 
+		// The test-assembly node is "Name.dll" (a path on some versions) before Unity 7 and plain
+		// "Name" from Unity 7 on. Only a real .dll suffix is cut: "AgentBridge.ProbeTests" keeps
+		// its dotted name instead of losing ".ProbeTests" as an extension.
+		public static string AssemblyName(string testAssemblyFullName)
+		{
+			string name = Path.GetFileName((testAssemblyFullName ?? "").Replace('\\', '/').TrimEnd('/'));
+			if (name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) name = name.Substring(0, name.Length - 4);
+			return name;
+		}
+
 		private static void Collect(ITestAdaptor test, string assembly, List<string> ancestors,
 			List<string> categories, bool underExplicit, List<Node> nodes)
 		{
 			if (test == null) return;
-			if (test.IsTestAssembly) assembly = Path.GetFileNameWithoutExtension(test.FullName);
+			if (test.IsTestAssembly) assembly = AssemblyName(test.FullName);
 			var inherited = new List<string>(categories);
 			if (test.Categories != null) inherited.AddRange(test.Categories);
 			bool isExplicit = underExplicit || test.RunState == RunState.Explicit;

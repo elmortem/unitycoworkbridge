@@ -233,9 +233,9 @@ namespace AgentBridge
 		private static void CollectEntries(ITestResultAdaptor node, string assembly, List<TestCaseResult> entries)
 		{
 			if (node.Test != null && node.Test.FullName != null
-				&& node.Test.FullName.EndsWith(".dll", System.StringComparison.OrdinalIgnoreCase))
+				&& (node.Test.IsTestAssembly || node.Test.FullName.EndsWith(".dll", System.StringComparison.OrdinalIgnoreCase)))
 			{
-				assembly = System.IO.Path.GetFileNameWithoutExtension(node.Test.FullName);
+				assembly = TestNameResolver.AssemblyName(node.Test.FullName);
 			}
 
 			if (node.HasChildren)

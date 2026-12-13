@@ -28,9 +28,14 @@ namespace AgentBridge.Ui
 				throw new Exception("Prefab not found: " + prefabPath);
 
 			var stage = new UiStage { Width = width, Height = height, Render = render };
-			stage.Scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+			// A preview scene, not an additive one: Unity refuses a second untitled scene while the
+			// open one is untitled (a fresh Unity 7 project starts that way), and a preview scene
+			// never joins the hierarchy, the scene set or its dirty state.
+			stage.Scene = EditorSceneManager.NewPreviewScene();
 
-			if (render)
+			// Unity 7 removed the Built-In Render Pipeline: with the SRP switched off a camera
+			// renders nothing, so there the shot goes through the project's own pipeline.
+			if (render && BuiltinPipelineAvailable())
 			{
 				stage.PipelineOverridden = true;
 				stage.SavedQualityPipeline = QualitySettings.renderPipeline;
@@ -42,6 +47,7 @@ namespace AgentBridge.Ui
 			var camGo = new GameObject("UiStageCamera");
 			SceneManager.MoveGameObjectToScene(camGo, stage.Scene);
 			stage.Camera = camGo.AddComponent<Camera>();
+			stage.Camera.scene = stage.Scene;
 			stage.Camera.orthographic = true;
 			stage.Camera.orthographicSize = height * 0.5f;
 			stage.Camera.clearFlags = CameraClearFlags.SolidColor;
@@ -68,7 +74,7 @@ namespace AgentBridge.Ui
 			scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
 			scaler.matchWidthOrHeight = 0.5f;
 
-			stage.Instance = (GameObject)PrefabUtility.InstantiatePrefab(asset);
+			stage.Instance = (GameObject)PrefabUtility.InstantiatePrefab(asset, stage.Scene);
 			stage.Instance.transform.SetParent(canvasGo.transform, false);
 
 			DisableForeignBehaviours(stage.Instance);
@@ -110,7 +116,7 @@ namespace AgentBridge.Ui
 			}
 
 			if (stage.Scene.IsValid())
-				EditorSceneManager.CloseScene(stage.Scene, true);
+				EditorSceneManager.ClosePreviewScene(stage.Scene);
 		}
 
 		// Screen rect in reference pixels with the origin at the top-left corner.
@@ -132,6 +138,18 @@ namespace AgentBridge.Ui
 			float yTop = stage.Height - topRight.y;
 
 			return new UnityEngine.Rect(x, yTop, w, h);
+		}
+
+		public static bool BuiltinPipelineAvailable()
+		{
+			return BuiltinPipelineAvailable(Application.unityVersion);
+		}
+
+		public static bool BuiltinPipelineAvailable(string unityVersion)
+		{
+			string major = (unityVersion ?? "").Split('.')[0];
+			int value;
+			return !int.TryParse(major, out value) || value < 7000;
 		}
 
 		private static void DisableForeignBehaviours(GameObject root)

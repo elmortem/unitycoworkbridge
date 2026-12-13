@@ -36,7 +36,9 @@ function Wait-Ready($Step) {
 	throw "${Step}: the editor did not become ready within 300 s (status: $($status.code))"
 }
 function Wait-Gone([int]$EditorPid) {
-	Check (-not (Get-Process -Id $EditorPid -ErrorAction SilentlyContinue)) "The editor process $EditorPid is still alive"
+	# An exited process stays listed while another process holds its handle (Unity 7 helpers do), so check HasExited.
+	$process = Get-Process -Id $EditorPid -ErrorAction SilentlyContinue
+	Check (-not $process -or $process.HasExited) "The editor process $EditorPid is still alive"
 }
 
 $health = Bridge @('status')

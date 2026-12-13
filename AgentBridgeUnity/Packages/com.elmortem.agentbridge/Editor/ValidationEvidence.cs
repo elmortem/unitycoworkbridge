@@ -184,6 +184,7 @@ namespace AgentBridge
 			{
 				string normalized = ValidationInputSnapshot.Normalize(fullPath);
 				if (dynamicFonts.Contains(normalized)) return true;
+				if (IsDirectoryMonitorSyncFile(normalized)) return true;
 				if (!normalized.StartsWith(projectRoot, StringComparison.OrdinalIgnoreCase))
 				{
 					return false;
@@ -197,6 +198,15 @@ namespace AgentBridge
 
 				return SceneSafetyGuard.IsTestScenePath(relative, bootstrap);
 			};
+		}
+
+		// Unity 7 flushes its directory monitor by creating and deleting `~UnityDirMonSyncFile~<guid>~`
+		// in every watched root (Assets and each local package) around play mode and refreshes. The
+		// name ends with `~`, so Unity itself never imports it; it is never an input of a result.
+		public static bool IsDirectoryMonitorSyncFile(string fullPath)
+		{
+			string name = Path.GetFileName(ValidationInputSnapshot.Normalize(fullPath ?? "").TrimEnd('/'));
+			return name.StartsWith("~UnityDirMonSyncFile~", StringComparison.Ordinal);
 		}
 
 		private static string BootstrapScenePath()
